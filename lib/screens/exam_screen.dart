@@ -35,18 +35,26 @@ class _ExamScreenState extends State<ExamScreen> {
       return shuffled.take(count).toList();
     }
 
-    final List<Question> selected = [];
+    // Logic from requirement: 15 General, 10 Sign, 5 Priority, 5 General, 5 Technical, 5 Emergency
+    final List<Question> allGeneral = pickRandom(allData['general'], 20);
+    final List<Question> gen15 = allGeneral.sublist(0, 15);
+    final List<Question> gen5 = allGeneral.sublist(15, 20);
     
-    // Logic: 15 General, 10 Sign, 5 Priority, 5 General (other), 5 Technical, 5 Emergency
-    selected.addAll(pickRandom(allData['general'], 20)); // 15 + 5
-    selected.addAll(pickRandom(allData['sign'], 10));
-    selected.addAll(pickRandom(allData['priority'], 5));
-    selected.addAll(pickRandom(allData['technique'], 5));
-    selected.addAll(pickRandom(allData['emergency'], 5));
+    final List<Question> sign10 = pickRandom(allData['sign'], 10);
+    final List<Question> priority5 = pickRandom(allData['priority'], 5);
+    final List<Question> technical5 = pickRandom(allData['technique'], 5);
+    final List<Question> emergency5 = pickRandom(allData['emergency'], 5);
 
     if (mounted) {
       setState(() {
-        _examQuestions = selected..shuffle(); // Shuffle entire exam for variety
+        _examQuestions = [
+          ...gen15,
+          ...sign10,
+          ...priority5,
+          ...gen5,
+          ...technical5,
+          ...emergency5,
+        ];
         _isLoading = false;
       });
     }
@@ -67,27 +75,20 @@ class _ExamScreenState extends State<ExamScreen> {
     });
   }
 
-  void _finishExam() {
+  void _finishExam({bool failedPriority = false}) {
     _timer?.cancel();
     int score = 0;
-    bool failedPriority = false;
+    bool hasPriorityFailure = failedPriority;
 
-    // Note: If the requirement is specific indices for priority, 
-    // we should track them by category or ID, not index.
-    // For now, let's assume any 'priority' category question is a must-pass.
-    
     for (int i = 0; i < _examQuestions.length; i++) {
       final q = _examQuestions[i];
       final userAnswer = _answers[i];
       
       if (userAnswer == q.answer) {
         score++;
-      } else if (q.id.contains('priority') && userAnswer != null) {
-        // Simple heuristic: if the question ID or some property marks it as priority
-        // In the original code it used indices 25-29. 
-        // Let's stick to the user's index logic if they prefer, but ID is safer.
-        // Reverting to index-based for consistency with their original intent if preferred, 
-        // but better to mark the Question model.
+      } else if (q.isPriority && userAnswer != null) {
+        // This is for the final tally if they finished normally but missed a priority
+        hasPriorityFailure = true;
       }
     }
 
@@ -97,7 +98,7 @@ class _ExamScreenState extends State<ExamScreen> {
         builder: (context) => ResultScreen(
           score: score,
           total: _examQuestions.length,
-          failedPriority: failedPriority,
+          failedPriority: hasPriorityFailure,
           questions: _examQuestions,
           userAnswers: _answers,
         ),
@@ -335,10 +336,19 @@ class _ExamScreenState extends State<ExamScreen> {
   }
 
   void _onNextPressed() {
-    if (!_answers.containsKey(_currentIndex)) {
+    final userAnswer = _answers[_currentIndex];
+    if (userAnswer == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('សូមជ្រើសរើសចម្លើយមួយជាមុនសិន!')),
       );
+      return;
+    }
+
+    final currentQuestion = _examQuestions[_currentIndex];
+    
+    // Check for Priority Question requirement: Fail immediately if wrong
+    if (currentQuestion.isPriority && userAnswer != currentQuestion.answer) {
+      _showPriorityFailDialog();
       return;
     }
 
@@ -349,7 +359,25 @@ class _ExamScreenState extends State<ExamScreen> {
     }
   }
 
-
+  void _showPriorityFailDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('អ្នកបានធ្លាក់'),
+        content: const Text('អ្នកបានឆ្លើយសំណួរអាទិភាពខុស។ ការប្រលងនឹងត្រូវបញ្ចប់ភ្លាមៗ។'),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _finishExam(failedPriority: true);
+            },
+            child: const Text('មើលលទ្ធផល'),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _showFinishDialog() {
     showDialog(

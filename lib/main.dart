@@ -58,7 +58,7 @@ class CategoryItem {
 }
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const  HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -154,7 +154,7 @@ class HomeScreen extends StatelessWidget {
     return SliverAppBar(
       expandedHeight: 240.0,
       floating: false,
-      pinned: true,
+      pinned: false,
       flexibleSpace: FlexibleSpaceBar(
         title: const Text(
           'ច្បាប់ចរាចរណ៍',
